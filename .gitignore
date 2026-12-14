@@ -1,6 +1,7 @@
 ### IntelliJ IDEA ###
 .idea/
 out/
+escape-from-lily/
 !**/src/main/**/out/
 !**/src/test/**/out/
 target/
