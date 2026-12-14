@@ -4,6 +4,7 @@ out/
 escape-from-lily/
 !**/src/main/**/out/
 !**/src/test/**/out/
+escape-from-lily.iml
 target/
 .kotlin
 
