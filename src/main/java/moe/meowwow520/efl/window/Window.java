@@ -8,22 +8,19 @@
 
 package moe.meowwow520.efl.window;
 
+import moe.meowwow520.efl.base.Object;
 import org.lwjgl.opengl.GL;
-import org.apache.logging.log4j.Logger;
-import org.apache.logging.log4j.LogManager;
+
 
 import static org.lwjgl.glfw.GLFW.*;
 import static org.lwjgl.glfw.Callbacks.*;
 import static org.lwjgl.opengl.GL11.*;
 import static org.lwjgl.system.MemoryUtil.NULL;
 
-public class Window implements AutoCloseable {
-
-    private static final Logger LOGGER =
-            LogManager.getLogger(Window.class);
+public class Window extends Object
+        implements AutoCloseable {
 
     private long handle = NULL;
-
     public Window(int width, int height, String title) {
 
         glfwDefaultWindowHints();

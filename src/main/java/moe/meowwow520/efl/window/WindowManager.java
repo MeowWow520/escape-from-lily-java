@@ -8,6 +8,13 @@
 
 package moe.meowwow520.efl.window;
 
+import lombok.Getter;
+import lombok.Setter;
+import lombok.experimental.Accessors;
+
+@Getter
+@Setter
+@Accessors(fluent = false, chain = false, makeFinal = true)
 public class WindowManager {
 
 }
