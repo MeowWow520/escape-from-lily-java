@@ -13,7 +13,7 @@ public final class Capabilities {
 
     public static class Lifecycle {
         public interface Initializable {
-            default int init() {
+            default int initialize() {
                 return 0;
             }
         }

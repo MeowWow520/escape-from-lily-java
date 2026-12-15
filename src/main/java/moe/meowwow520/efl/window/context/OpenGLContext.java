@@ -8,8 +8,10 @@
 
 package moe.meowwow520.efl.window.context;
 
+import lombok.Getter;
 import org.lwjgl.opengl.GLCapabilities;
 
+@Getter
 public class OpenGLContext {
 
     private GLCapabilities capabilities;

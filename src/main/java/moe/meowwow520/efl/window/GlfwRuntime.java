@@ -8,16 +8,126 @@
 
 package moe.meowwow520.efl.window;
 
+
+import lombok.Getter;
+import moe.meowwow520.efl.base.Capabilities;
+import moe.meowwow520.efl.base.Object;
 import org.lwjgl.glfw.GLFWErrorCallback;
 
+import java.io.Closeable;
+import java.io.IOException;
 
-public class GlfwRuntime {
+import static org.lwjgl.glfw.GLFW.*;
+
+public class GlfwRuntime extends Object
+        implements Closeable,
+                   Capabilities.Lifecycle.Initializable {
+    @Getter
     private boolean initialized;
 
     private GLFWErrorCallback errorCallback;
-
+    private Thread ownerThread;
     private int platform;
-
     private String version;
+
+    @Override
+    public int initialize() {
+        if (initialized) {
+            requireOwnerThread();
+            LOGGER.info("Already initialized");
+            return 0;
+        }
+
+        ownerThread = Thread.currentThread();
+        LOGGER.info("Initializing GLFW");
+
+        errorCallback = GLFWErrorCallback.create((code, description) ->
+                LOGGER.error(
+                        "GLFW error {}: {}",
+                        code,
+                        GLFWErrorCallback.getDescription(description)
+                )
+        );
+        errorCallback.set();
+        try {
+            if (!glfwInit()) {
+                LOGGER.error("GLFW initialization failed");
+                releaseErrorCallback();
+                ownerThread = null;
+                return -1;
+            }
+            initialized = true;
+
+            platform = glfwGetPlatform();
+            version = glfwGetVersionString();
+            LOGGER.info("GLFW initialized, version = {}, platform = {}",
+                    version, platform);
+            return 0;
+        } catch (RuntimeException | Error failure) {
+            if (initialized) {
+                glfwTerminate();
+                initialized = false;
+            }
+            releaseErrorCallback();
+            ownerThread = null;
+            throw failure;
+        }
+    }
+
+    @Override
+    public void close() throws IOException {
+        if (ownerThread == null)
+            return;
+        requireOwnerThread();
+
+        try {
+            if (initialized)
+                glfwTerminate();
+        } finally {
+            initialized = false;
+            platform = 0;
+            version = null;
+            releaseErrorCallback();
+            ownerThread = null;
+        }
+    }
+    private void releaseErrorCallback() {
+        if (errorCallback == null) {
+            return;
+        }
+        GLFWErrorCallback previous = glfwSetErrorCallback(null);
+        if (previous != null) {
+            previous.free();
+        }
+        errorCallback = null;
+    }
+
+    private void requireOwnerThread() {
+        if (Thread.currentThread() != ownerThread) {
+            throw new IllegalStateException(
+                    "GLFW operation must run on its initialization thread"
+            );
+        }
+    }
+
+    public int getPlatform() {
+        if (!initialized) {
+            throw new IllegalStateException("GLFW has not been initialized");
+        }
+        return platform;
+    }
+    public String getVersion() {
+        if (!initialized) {
+            throw new IllegalStateException("GLFW has not been initialized");
+        }
+        return version;
+    }
+    public void pollEvents() {
+        if (!initialized) {
+            throw new IllegalStateException("GLFW has not been initialized");
+        }
+        requireOwnerThread();
+        glfwPollEvents();
+    }
 }
 
