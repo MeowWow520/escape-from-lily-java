@@ -8,7 +8,35 @@
 
 package moe.meowwow520.efl.utils;
 
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonObject;
+
+import java.io.IOException;
+import java.io.Reader;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
 public final class JsonReaderUtil {
 
+    private static final Gson GSON = new GsonBuilder()
+            .setPrettyPrinting()
+            .create();
+
+    private JsonReaderUtil() {}
+
+    public static <T> T load(Path path, Class<T> type)
+            throws IOException {
+
+        try (Reader reader = Files.newBufferedReader(path)) {
+            return GSON.fromJson(reader, type);
+        }
+    }
+
+    public static JsonObject load(Path path)
+            throws IOException {
+
+        return load(path, JsonObject.class);
+    }
 }
 
