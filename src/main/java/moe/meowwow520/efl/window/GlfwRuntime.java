@@ -10,18 +10,14 @@ package moe.meowwow520.efl.window;
 
 
 import lombok.Getter;
-import moe.meowwow520.efl.base.Capabilities;
-import moe.meowwow520.efl.base.Object;
+import moe.meowwow520.efl.base.BaseObject;
 import org.lwjgl.glfw.GLFWErrorCallback;
 
-import java.io.Closeable;
 import java.io.IOException;
 
 import static org.lwjgl.glfw.GLFW.*;
 
-public class GlfwRuntime extends Object
-        implements Closeable,
-                   Capabilities.Lifecycle.Initializable {
+public class GlfwRuntime extends BaseObject {
     @Getter
     private boolean initialized;
 
@@ -30,7 +26,6 @@ public class GlfwRuntime extends Object
     private int platform;
     private String version;
 
-    @Override
     public int initialize() {
         if (initialized) {
             requireOwnerThread();
@@ -73,9 +68,8 @@ public class GlfwRuntime extends Object
             throw failure;
         }
     }
-
-    @Override
-    public void close() throws IOException {
+    
+    public void close() {
         if (ownerThread == null)
             return;
         requireOwnerThread();

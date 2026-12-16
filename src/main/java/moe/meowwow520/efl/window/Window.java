@@ -8,7 +8,7 @@
 
 package moe.meowwow520.efl.window;
 
-import moe.meowwow520.efl.base.Object;
+import moe.meowwow520.efl.base.BaseObject;
 import moe.meowwow520.efl.window.config.WindowConfig;
 import moe.meowwow520.efl.window.context.OpenGLContext;
 
@@ -17,14 +17,13 @@ import java.io.IOException;
 import static org.lwjgl.system.MemoryUtil.NULL;
 
 
-public class Window extends Object
-        implements AutoCloseable {
+public class Window extends BaseObject {
     private long handle = NULL;
 
-    private final WindowConfig config;
-    private final WindowState state;
-
+    private WindowConfig config;
+    private WindowState state;
     private OpenGLContext context;
+
 
     public Window(WindowConfig config, WindowState state) {
         this.config = config;

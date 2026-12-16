@@ -8,10 +8,12 @@
 
 package moe.meowwow520.efl.window;
 
+import moe.meowwow520.efl.base.BaseObject;
+
 import java.util.HashMap;
 import java.util.Map;
 
-public class WindowManager {
+public class WindowManager extends BaseObject {
     private final Map<Long, Window> windows = new HashMap<>();
 
     private Window mainWindow;

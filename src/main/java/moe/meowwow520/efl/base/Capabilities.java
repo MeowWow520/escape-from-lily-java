@@ -1,9 +1,9 @@
 // ------------------------------------------------------------
 // moe.meowwow520.efl.base.Capabilities
-// Created by MeowWow520 on 2026-12-14 at 22:08
+// 由 MeowWow520 在 2026-12-14 22:08 创建
 //
-// Class Capabilities:
-// Description: A Union of used implements
+// 类 Capabilities:
+// 描述:
 // ------------------------------------------------------------
 
 package moe.meowwow520.efl.base;
