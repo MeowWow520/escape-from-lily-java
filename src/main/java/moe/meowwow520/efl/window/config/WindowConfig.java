@@ -32,7 +32,7 @@ public record WindowConfig (
 
 ) {
     public WindowConfig {
-        // TODO: add more
+        // TODO: 完善更多初始化检查
         if (title == null || title.isBlank()) {
             throw new IllegalArgumentException(
                     "Invalid title: title is blank"
@@ -43,21 +43,24 @@ public record WindowConfig (
                     "Invalid size: size must be positive"
             );
         }
-
-        if (minSize.x <= 0 || minSize.y <= 0) {
-            throw new IllegalArgumentException(
-                    "Invalid minSize: minSize must be positive"
-            );
+        if (minSize != null) {
+            if (minSize.x <= 0 || minSize.y <= 0) {
+                throw new IllegalArgumentException(
+                        "Invalid minSize: minSize must be positive"
+                );
+            }
         }
-
-        if (maxSize.x  < size.x || maxSize.y < size.y ) {
-            throw new IllegalArgumentException(
-                    "Invalid maxSize: maxSize already lower than size"
-            );
+        if (maxSize != null ) {
+            if (maxSize.x < size.x || maxSize.y < size.y) {
+                throw new IllegalArgumentException(
+                        "Invalid maxSize: maxSize already lower than size"
+                );
+            }
         }
-        if (maxSize.x < minSize.x || maxSize.y < minSize.y ) {
+        if (minSize != null && maxSize != null
+                && (maxSize.x < minSize.x || maxSize.y < minSize.y)) {
             throw new IllegalArgumentException(
-                    "Invalid maxSize and minSize: maxSize already lower than minSize"
+                    "Maximum size must not be smaller than minimum size"
             );
         }
     }

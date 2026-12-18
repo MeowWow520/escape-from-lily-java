@@ -8,26 +8,380 @@
 
 package moe.meowwow520.efl.window;
 
+import lombok.Getter;
 import moe.meowwow520.efl.base.BaseObject;
+import moe.meowwow520.efl.base.Capabilities;
+import moe.meowwow520.efl.window.config.FramebufferConfig;
+import moe.meowwow520.efl.window.config.OpenGLContextConfig;
 import moe.meowwow520.efl.window.config.WindowConfig;
 import moe.meowwow520.efl.window.context.OpenGLContext;
+import moe.meowwow520.efl.window.enums.WindowMode;
+import org.joml.Vector2f;
+import org.joml.Vector2i;
+import org.lwjgl.opengl.GL;
 
-import java.io.IOException;
+import java.io.Closeable;
+import java.util.Objects;
 
+import static org.lwjgl.glfw.Callbacks.glfwFreeCallbacks;
+import static org.lwjgl.glfw.GLFW.*;
 import static org.lwjgl.system.MemoryUtil.NULL;
 
-
-public class Window extends BaseObject {
+@Getter
+public class Window extends BaseObject
+        implements
+        Closeable,
+        Capabilities.Lifecycle.Initializable {
     private long handle = NULL;
 
-    private WindowConfig config;
-    private WindowState state;
+    private final GlfwRuntime glfwRuntime;
+    private final WindowConfig config;
+    private final FramebufferConfig framebufferConfig;
+    private final OpenGLContextConfig openGLContextConfig;
+
+    private final WindowState state = new WindowState();
     private OpenGLContext context;
 
-
-    public Window(WindowConfig config, WindowState state) {
-        this.config = config;
-        this.state = state;
+    public Window (
+            GlfwRuntime glfwRuntime,
+            WindowConfig config,
+            FramebufferConfig framebufferConfig,
+            OpenGLContextConfig openGLContextConfig
+    ) {
+        this.glfwRuntime = Objects.requireNonNull(glfwRuntime);
+        this.config = Objects.requireNonNull(config);
+        this.framebufferConfig = Objects.requireNonNull(framebufferConfig);
+        this.openGLContextConfig = Objects.requireNonNull(openGLContextConfig);
     }
+
+    private void requireRuntime() {
+        if (!glfwRuntime.isInitialized()) {
+            throw new IllegalStateException("GLFW has not been initialized");
+        }
+        if (Thread.currentThread() != glfwRuntime.getOwnerThread()) {
+            throw new IllegalStateException(
+                    "Window operations must run on the GLFW owner thread"
+            );
+        }
+    }
+
+    /**
+     * 应用 glfw 的 hits，包括 OpenGLContextConfig 的配置，
+     * FramebufferConfig 的配置
+     */
+    private void applyWindowHints() {
+        // WindowConfig
+        hint(GLFW_RESIZABLE, config.resizable());
+        hint(GLFW_VISIBLE, config.visible());
+        hint(GLFW_MAXIMIZED, config.maximized());
+        hint(GLFW_FOCUSED, config.focused());
+        hint(GLFW_DECORATED, config.decorated());
+        hint(GLFW_FLOATING, config.floating());
+        hint(GLFW_AUTO_ICONIFY, config.autoIconify());
+        hint(GLFW_FOCUS_ON_SHOW, config.focusOnShow());
+        hint(GLFW_SCALE_TO_MONITOR, config.scaleToMonitor());
+
+        // NOTE: Wayland 的窗口位置由合成器管理。
+        if (!config.fullscreen()
+                && config.position() != null
+                && glfwRuntime.getPlatform() != GLFW_PLATFORM_WAYLAND) {
+            glfwWindowHint(GLFW_POSITION_X, config.position().x);
+            glfwWindowHint(GLFW_POSITION_Y, config.position().y);
+        }
+
+        // OpenGLContextConfig
+        glfwWindowHint(GLFW_CLIENT_API, GLFW_OPENGL_API);
+        glfwWindowHint(
+                GLFW_CONTEXT_VERSION_MAJOR,
+                openGLContextConfig.versionMajor()
+        );
+        glfwWindowHint(
+                GLFW_CONTEXT_VERSION_MINOR,
+                openGLContextConfig.versionMinor()
+        );
+        glfwWindowHint(
+                GLFW_OPENGL_PROFILE,
+                switch (openGLContextConfig.profile()) {
+                    case CORE -> GLFW_OPENGL_CORE_PROFILE;
+                }
+        );
+
+        hint(
+                GLFW_OPENGL_FORWARD_COMPAT,
+                openGLContextConfig.forwardCompatible()
+        );
+        hint(GLFW_CONTEXT_DEBUG, openGLContextConfig.debugContext());
+        hint(GLFW_CONTEXT_NO_ERROR, openGLContextConfig.noError());
+
+        // FramebufferConfig
+        glfwWindowHint(GLFW_RED_BITS, framebufferConfig.redBits());
+        glfwWindowHint(GLFW_GREEN_BITS, framebufferConfig.greenBits());
+        glfwWindowHint(GLFW_BLUE_BITS, framebufferConfig.blueBits());
+        glfwWindowHint(GLFW_ALPHA_BITS, framebufferConfig.alphaBits());
+        glfwWindowHint(GLFW_DEPTH_BITS, framebufferConfig.depthBits());
+        glfwWindowHint(GLFW_STENCIL_BITS, framebufferConfig.stencilBits());
+        glfwWindowHint(GLFW_SAMPLES, framebufferConfig.samples());
+
+        hint(GLFW_DOUBLEBUFFER, framebufferConfig.doubleBuffer());
+        hint(GLFW_SRGB_CAPABLE, framebufferConfig.sRGB());
+        hint(GLFW_TRANSPARENT_FRAMEBUFFER, framebufferConfig.transparent());
+        hint(GLFW_SCALE_FRAMEBUFFER, framebufferConfig.scaleFramebuffer());
+    }
+
+    private static void hint(int name, boolean enabled) {
+        glfwWindowHint(name, enabled ? GLFW_TRUE : GLFW_FALSE);
+    }
+
+    private void applySizeLimits() {
+        Vector2i min = config.minSize();
+        Vector2i max = config.maxSize();
+        glfwSetWindowSizeLimits(
+                handle,
+                min == null ? GLFW_DONT_CARE : min.x,
+                min == null ? GLFW_DONT_CARE : min.y,
+                max == null ? GLFW_DONT_CARE : max.x,
+                max == null ? GLFW_DONT_CARE : max.y
+        );
+    }
+
+    @SuppressWarnings("resource")
+    private void registerCallbacks() {
+
+        // 窗口内容区域的尺寸变化。
+        var previousSize = glfwSetWindowSizeCallback(handle, (window, width, height) -> {
+            state.setSize(new Vector2i(width, height));
+        });
+        if (previousSize != null) {
+            previousSize.free();
+        }
+
+        // 实际绘图区域的像素尺寸变化。
+        var previousFramebufferSize = glfwSetFramebufferSizeCallback(handle, (window, width, height) -> {
+            state.setFramebufferSize(new Vector2i(width, height));
+        });
+        if (previousFramebufferSize != null) {
+            previousFramebufferSize.free();
+        }
+
+        // 窗口获得或失去键盘输入焦点。
+        var previousFocus = glfwSetWindowFocusCallback(handle, (window, focused) -> {
+            state.setFocused(focused);
+        });
+        if (previousFocus != null) {
+            previousFocus.free();
+        }
+
+        // 设置最小化最大话
+        var previousIconify = glfwSetWindowIconifyCallback(handle, (window, iconified) -> {
+           state.setMinimized(iconified);
+        });
+        if (previousIconify != null) {
+            previousIconify.free();
+        }
+
+        var previousMaximize = glfwSetWindowMaximizeCallback(handle, (window, maximized) -> {
+            state.setMaximized(maximized);
+        });
+        if (previousMaximize != null) {
+            previousMaximize.free();
+        }
+
+        // 设置是否被点击？
+        var previousCursorEnter = glfwSetCursorEnterCallback(handle, (window, entered) -> {
+            state.setHovered(entered);
+        });
+        if (previousCursorEnter != null) {
+            previousCursorEnter.free();
+        }
+
+        // Wayland 设置窗口位置
+        if (glfwRuntime.getPlatform() != GLFW_PLATFORM_WAYLAND) {
+            var previousPosition = glfwSetWindowPosCallback(handle, (window, x, y) -> {
+                state.setPosition(new Vector2i(x, y));
+            });
+            if (previousPosition != null) {
+                previousPosition.free();
+            }
+        }
+
+        // 内容缩放变化
+        var previousContentScale = glfwSetWindowContentScaleCallback(handle, (window, xScale, yScale) -> {
+            state.setContentScale(new Vector2f(xScale, yScale));
+            LOGGER.debug("Window content scale changed to {}, {}",
+                    xScale, yScale);
+        });
+        if (previousContentScale != null) {
+            previousContentScale.free();
+        }
+
+    }
+
+    private void destroyNativeWindow() {
+        if (handle == NULL)
+            return;
+
+        if (glfwGetCurrentContext() == handle) {
+            glfwMakeContextCurrent(NULL);
+            GL.setCapabilities(null);
+        }
+
+        glfwFreeCallbacks(handle);
+        glfwDestroyWindow(handle);
+
+        handle = NULL;
+        context = null;
+    }
+
+    private void initializeState() {
+        requireRuntime();
+
+        if (handle == NULL)
+            throw new IllegalStateException("Window has not been created");
+        state.setTitle(config.title());
+
+        // 数组用于接收 GLFW 写回的结果。
+        int[] width = new int[1];
+        int[] height = new int[1];
+
+        glfwGetWindowSize(handle, width, height);
+        state.setSize(new Vector2i(width[0], height[0]));
+
+        glfwGetFramebufferSize(handle, width, height);
+        state.setFramebufferSize(
+                new Vector2i(width[0], height[0])
+        );
+
+        float[] scaleX = new float[1];
+        float[] scaleY = new float[1];
+
+        glfwGetWindowContentScale(handle, scaleX, scaleY);
+        state.setContentScale(
+                new Vector2f(scaleX[0], scaleY[0])
+        );
+
+        // NOTE: Wayland 使用另一中接口
+        if (glfwRuntime.getPlatform() == GLFW_PLATFORM_WAYLAND) {
+            state.setPosition(null);
+        } else {
+            int[] x = new int[1];
+            int[] y = new int[1];
+
+            glfwGetWindowPos(handle, x, y);
+            state.setPosition(new Vector2i(x[0], y[0]));
+        }
+
+        // 设置窗口状态
+        state.setVisible(
+                glfwGetWindowAttrib(handle, GLFW_VISIBLE) == GLFW_TRUE
+        );
+        state.setFocused(
+                glfwGetWindowAttrib(handle, GLFW_FOCUSED) == GLFW_TRUE
+        );
+        state.setMaximized(
+                glfwGetWindowAttrib(handle, GLFW_MAXIMIZED) == GLFW_TRUE
+        );
+        state.setMinimized(
+                glfwGetWindowAttrib(handle, GLFW_ICONIFIED) == GLFW_TRUE
+        );
+        state.setHovered(
+                glfwGetWindowAttrib(handle, GLFW_HOVERED) == GLFW_TRUE
+        );
+        state.setMode(
+                glfwGetWindowMonitor(handle) == NULL
+                        ? WindowMode.WINDOWED
+                        : WindowMode.FULLSCREEN
+        );
+    }
+
+    @Override
+    public int initialize() {
+        requireRuntime();
+        if (handle != NULL)
+            return 0;
+
+        try {
+            // GLFW 创建提示是全局状态，每次创建窗口前重新设置。
+            glfwDefaultWindowHints();
+            applyWindowHints();
+
+            // 创建监视器，并检查是否支持全屏
+            long monitor = NULL;
+            if (config.fullscreen()) {
+                monitor = glfwGetPrimaryMonitor();
+                if (monitor == NULL) {
+                    LOGGER.error("No primary monitor is available");
+                    return -1;
+                }
+            }
+            // 创建窗口
+            handle = glfwCreateWindow(
+                    config.size().x,
+                    config.size().y,
+                    config.title(),
+                    monitor,
+                    NULL
+            );
+            if (handle == NULL) {
+                LOGGER.error("Failed to create window");
+                return -1;
+            }
+
+            applySizeLimits();
+
+            // NOTE: 这些配置影响的是这个窗口关联的 OpenGL 上下文。
+            // 创建 OpenGLContext
+            context = new OpenGLContext();
+            context.initialize(handle, openGLContextConfig);
+
+            // 注册回调
+            registerCallbacks();
+            initializeState();
+
+            LOGGER.info("Window initialized, handle = {}", handle);
+
+            addTags("Window", "HasInitialized", "HasNotClosed");
+
+            return 0;
+        } catch (RuntimeException | Error failure) {
+            destroyNativeWindow();
+            throw failure;
+        }
+    }
+
+
+    private void requireCreated() {
+        requireRuntime();
+        if (handle == NULL)
+            throw new IllegalStateException(
+                    "Window has not been created"
+            );
+    }
+
+    public boolean shouldClose() {
+        requireCreated();
+        return glfwWindowShouldClose(handle);
+    }
+
+    public void requestClose() {
+        requireCreated();
+        glfwSetWindowShouldClose(handle, true);
+    }
+
+    public void swapBuffers() {
+        requireCreated();
+        glfwSwapBuffers(handle);
+    }
+
+    @Override
+    public void close() {
+        if (handle == NULL)
+            return;
+
+        requireRuntime();
+        destroyNativeWindow();
+        removeTags("HasInitialized", "HasNotClosed");
+    }
+
+
 }
 

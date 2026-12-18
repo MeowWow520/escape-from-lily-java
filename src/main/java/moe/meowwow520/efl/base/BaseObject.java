@@ -18,7 +18,7 @@ import java.time.Instant;
 import java.util.*;
 
 public class BaseObject {
-    // log4j2 logger
+    // log4j2 logger TODO: 设置更加全面的日志系统
     protected final Logger LOGGER =
             LogManager.getLogger(getClass());
 

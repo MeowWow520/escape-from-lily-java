@@ -8,7 +8,8 @@
 
 package moe.meowwow520.efl.window.enums;
 
-public class WindowMode {
-
+public enum WindowMode {
+    WINDOWED,
+    FULLSCREEN
 }
 

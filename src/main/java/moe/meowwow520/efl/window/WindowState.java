@@ -9,11 +9,13 @@
 package moe.meowwow520.efl.window;
 
 import lombok.Getter;
+import lombok.Setter;
 import moe.meowwow520.efl.window.enums.WindowMode;
 import org.joml.Vector2f;
 import org.joml.Vector2i;
 
 @Getter
+@Setter
 public class WindowState {
     private String title;
 

@@ -22,14 +22,14 @@ public record OpenGLContextConfig (
     OpenGLProfile profile
 ) {
     public OpenGLContextConfig {
-        if (versionMajor <= 0 || versionMinor <= 0) {
+        if (versionMajor <= 0 || versionMinor < 0) {
             throw new IllegalArgumentException(
                     "Invalid OpenGL version: Major or Minor version can't be a negative"
             );
         }
         if (profile == null) {
             throw new IllegalArgumentException(
-                    "Invalid OpenGLProfile: Not provide"
+                    "Invalid: OpenGLProfile is a null"
             );
         }
     }

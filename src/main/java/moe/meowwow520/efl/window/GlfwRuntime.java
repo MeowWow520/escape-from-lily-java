@@ -17,8 +17,9 @@ import java.io.IOException;
 
 import static org.lwjgl.glfw.GLFW.*;
 
+@Getter
 public class GlfwRuntime extends BaseObject {
-    @Getter
+
     private boolean initialized;
 
     private GLFWErrorCallback errorCallback;
