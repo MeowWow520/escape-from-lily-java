@@ -11,23 +11,20 @@ import moe.meowwow520.efl.core.ApplicationManager;
 import org.apache.logging.log4j.Logger;
 import org.apache.logging.log4j.LogManager;
 
+import java.io.IOException;
 
 
 public class Main {
     private static final Logger LOGGER =
             LogManager.getLogger(Main.class);
 
-    public static void main(String[] args) {
-        ApplicationManager applicationManager
-                = new ApplicationManager();
-        if (applicationManager.initialize() != 0) {
-            LOGGER.error("Failed to initialize window");
-            return;
-        }
-        try {
+    public static void main(String[] args) throws IOException {
+        try (ApplicationManager applicationManager = new ApplicationManager()) {
+            if (applicationManager.initialize() != 0) {
+                LOGGER.error("Failed to initialize application");
+                return;
+            }
             applicationManager.run();
-        } finally {
-            applicationManager.destroy();
         }
     }
 }

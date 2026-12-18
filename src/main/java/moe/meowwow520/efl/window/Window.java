@@ -339,7 +339,6 @@ public class Window extends BaseObject
 
             LOGGER.info("Window initialized, handle = {}", handle);
 
-            addTags("Window", "HasInitialized", "HasNotClosed");
 
             return 0;
         } catch (RuntimeException | Error failure) {
@@ -379,7 +378,6 @@ public class Window extends BaseObject
 
         requireRuntime();
         destroyNativeWindow();
-        removeTags("HasInitialized", "HasNotClosed");
     }
 
 

@@ -124,5 +124,17 @@ public class GlfwRuntime extends BaseObject {
         requireOwnerThread();
         glfwPollEvents();
     }
+
+    public void waitEventsTimeout(double timeoutSeconds) {
+        if (!initialized) {
+            throw new IllegalStateException("GLFW has not been initialized");
+        }
+        requireOwnerThread();
+        if (!Double.isFinite(timeoutSeconds) || timeoutSeconds <= 0) {
+            throw new IllegalArgumentException("Timeout must be finite and positive");
+        }
+        glfwWaitEventsTimeout(timeoutSeconds);
+    }
+
 }
 

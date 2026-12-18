@@ -67,7 +67,7 @@ public record WindowConfig (
     public static WindowConfig defaults() {
         return new WindowConfig (
                 "Escape From Lily",
-                new Vector2i(1960, 1080),
+                new Vector2i(800, 600),
                 null, null, null,
                 true,
                 true,

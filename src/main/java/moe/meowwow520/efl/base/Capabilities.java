@@ -8,12 +8,14 @@
 
 package moe.meowwow520.efl.base;
 
+import java.io.IOException;
+
 public final class Capabilities {
     private Capabilities() { }
 
     public static class Lifecycle {
         public interface Initializable {
-            default int initialize() {
+            default int initialize() throws IOException {
                 return 0;
             }
         }
