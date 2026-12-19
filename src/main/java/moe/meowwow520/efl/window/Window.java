@@ -284,7 +284,7 @@ public class Window extends BaseObject
 
         handle = NULL;
         context = null;
-        LOGGER.info("destroyed native window: pre-handle is 0x{}",
+        LOGGER.info("Destroyed native window: pre-handle is 0x{}",
                 Long.toHexString(handleCopy).toUpperCase()
         );
     }

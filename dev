@@ -1,0 +1,105 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cli_project_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+cd -- "$cli_project_dir"
+
+usage() {
+    cat <<'USAGE'
+Usage: ./dev <command> [arguments]
+
+  build [Maven options]  Compile and generate the runtime classpath
+  run [program args]    Build, then launch the application
+  clean [Maven options] Remove Maven build output
+  help                  Show this help
+
+Requires Bash, Maven and JDK 25.
+EFL_EGL_BACKEND=mesa (default) uses this machine's Mesa EGL workaround.
+EFL_EGL_BACKEND=auto uses normal EGL vendor discovery.
+JAVA_HOME, when set, selects the JDK for both Maven and the application.
+USAGE
+}
+
+build() {
+    mvn --batch-mode --no-transfer-progress compile \
+        org.apache.maven.plugins:maven-dependency-plugin:3.7.0:build-classpath \
+        -DincludeScope=runtime \
+        -Dmdep.outputFile=target/runtime-classpath.txt \
+        -Dmdep.regenerateFile=true \
+        "$@"
+}
+
+cli_command="${1:-help}"
+if (( $# > 0 )); then
+    shift
+fi
+
+case "$cli_command" in
+    help|-h|--help)
+        usage
+        exit 0
+        ;;
+    build|run|clean)
+        ;;
+    *)
+        printf 'Unknown command: %s\n' "$cli_command" >&2
+        usage >&2
+        exit 2
+        ;;
+esac
+
+if ! command -v mvn >/dev/null 2>&1; then
+    printf 'Maven was not found in PATH.\n' >&2
+    exit 1
+fi
+
+cli_java=java
+if [[ -n "${JAVA_HOME:-}" ]]; then
+    cli_java="$JAVA_HOME/bin/java"
+fi
+if ! command -v "$cli_java" >/dev/null 2>&1; then
+    printf 'Java was not found. Check JAVA_HOME and PATH.\n' >&2
+    exit 1
+fi
+
+case "$cli_command" in
+    build)
+        build "$@"
+        ;;
+    clean)
+        mvn --batch-mode --no-transfer-progress clean "$@"
+        ;;
+    run)
+        case "${EFL_EGL_BACKEND:-mesa}" in
+            mesa)
+                cli_mesa_file=/usr/share/glvnd/egl_vendor.d/50_mesa.json
+                if [[ ! -r "$cli_mesa_file" ]]; then
+                    printf 'Mesa EGL configuration not found: %s\n' "$cli_mesa_file" >&2
+                    printf 'Use EFL_EGL_BACKEND=auto ./dev run for normal driver selection.\n' >&2
+                    exit 1
+                fi
+                export __EGL_VENDOR_LIBRARY_FILENAMES="$cli_mesa_file"
+                ;;
+            auto)
+                unset __EGL_VENDOR_LIBRARY_FILENAMES
+                ;;
+            *)
+                printf 'EFL_EGL_BACKEND must be mesa or auto.\n' >&2
+                exit 2
+                ;;
+        esac
+
+        build
+        cli_dependencies="$(<target/runtime-classpath.txt)"
+        if [[ -z "$cli_dependencies" ]]; then
+            printf 'Maven generated an empty runtime classpath.\n' >&2
+            exit 1
+        fi
+
+        exec "$cli_java" \
+            --enable-native-access=ALL-UNNAMED \
+            --add-exports=java.base/jdk.internal.misc=ALL-UNNAMED \
+            -cp "$cli_project_dir/target/classes:$cli_dependencies" \
+            moe.meowwow520.efl.Main "$@"
+        ;;
+esac
