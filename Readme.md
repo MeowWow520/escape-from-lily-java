@@ -24,6 +24,35 @@ sometimes I use English to modify this repo, but sometimes Chinese are more comf
 
 For details to [pom.xml](pom.xml)
 
+### Command-line development
+
+Use Bash, Maven and JDK 25. From the directory containing this `pom.xml`:
+
+```bash
+./dev build     # Compile and prepare the runtime classpath
+./dev run       # Compile, then open the application
+./dev clean     # Remove generated build output
+```
+
+`run` stops if compilation fails and forwards extra arguments to `Main`.
+The launcher uses `JAVA_HOME/bin/java` when `JAVA_HOME` is set; otherwise it
+uses `java` from `PATH`. Check the JDK with `java -version` and `mvn -version`.
+
+For this development machine, the launcher defaults to Mesa EGL to avoid the
+observed NVIDIA EGL crash. It also supplies the JDK 25 native-access and LWJGL
+memory-backend options. To use automatic EGL vendor discovery:
+
+```bash
+EFL_EGL_BACKEND=auto ./dev run
+```
+
+This setting affects only the launched process. No system driver configuration
+is changed. Dependencies stay in Maven's local repository; the classpath is
+regenerated under `target/` for every build. The first build may require network
+access. This is a development launcher, not a standalone distribution package.
+
+See [the Chinese CLI guide](docs/Readme_CN.md#命令行开发) for details.
+
 ### File Structure
 ```
 .

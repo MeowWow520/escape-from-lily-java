@@ -22,6 +22,7 @@ import org.lwjgl.opengl.GL;
 
 import java.io.Closeable;
 import java.util.Objects;
+import java.util.logging.LogManager;
 
 import static org.lwjgl.glfw.Callbacks.glfwFreeCallbacks;
 import static org.lwjgl.glfw.GLFW.*;
@@ -52,15 +53,18 @@ public class Window extends BaseObject
         this.config = Objects.requireNonNull(config);
         this.framebufferConfig = Objects.requireNonNull(framebufferConfig);
         this.openGLContextConfig = Objects.requireNonNull(openGLContextConfig);
+        LOGGER.info("Window() called");
     }
 
     private void requireRuntime() {
         if (!glfwRuntime.isInitialized()) {
-            throw new IllegalStateException("GLFW has not been initialized");
+            throw new IllegalStateException(
+                    "requireRuntime() called failed: GLFW has not been initialized"
+            );
         }
         if (Thread.currentThread() != glfwRuntime.getOwnerThread()) {
             throw new IllegalStateException(
-                    "Window operations must run on the GLFW owner thread"
+                    "requireRuntime() called failed: Window operations must run on the GLFW owner thread"
             );
         }
     }
@@ -74,12 +78,24 @@ public class Window extends BaseObject
         hint(GLFW_RESIZABLE, config.resizable());
         hint(GLFW_VISIBLE, config.visible());
         hint(GLFW_MAXIMIZED, config.maximized());
+        LOGGER.trace(
+                "GLFW_RESIZABLE = {}; GLFW_VISIBLE = {}; GLFW_MAXIMIZED = {}",
+                config.resizable(), config.visible(), config.maximized()
+        );
         hint(GLFW_FOCUSED, config.focused());
         hint(GLFW_DECORATED, config.decorated());
         hint(GLFW_FLOATING, config.floating());
+        LOGGER.trace(
+                "GLFW_FOCUSED = {}; GLFW_DECORATED = {}; GLFW_FLOATING = {}",
+                config.focused(), config.decorated(), config.floating()
+        );
         hint(GLFW_AUTO_ICONIFY, config.autoIconify());
         hint(GLFW_FOCUS_ON_SHOW, config.focusOnShow());
         hint(GLFW_SCALE_TO_MONITOR, config.scaleToMonitor());
+        LOGGER.trace(
+                "GLFW_AUTO_ICONIFY = {}; GLFW_FOCUS_ON_SHOW = {}; GLFW_SCALE_TO_MONITOR = {}",
+                config.autoIconify(), config.focusOnShow(), config.scaleToMonitor()
+        );
 
         // NOTE: Wayland 的窗口位置由合成器管理。
         if (!config.fullscreen()
@@ -87,10 +103,14 @@ public class Window extends BaseObject
                 && glfwRuntime.getPlatform() != GLFW_PLATFORM_WAYLAND) {
             glfwWindowHint(GLFW_POSITION_X, config.position().x);
             glfwWindowHint(GLFW_POSITION_Y, config.position().y);
+            LOGGER.trace("Wayland GLFW_POSITION_XY = ({}, {}) ",
+                    config.position().x, config.position().y
+            );
         }
 
         // OpenGLContextConfig
         glfwWindowHint(GLFW_CLIENT_API, GLFW_OPENGL_API);
+        LOGGER.trace("GLFW_CLIENT_API = GLFW_OPENGL_API");
         glfwWindowHint(
                 GLFW_CONTEXT_VERSION_MAJOR,
                 openGLContextConfig.versionMajor()
@@ -99,6 +119,12 @@ public class Window extends BaseObject
                 GLFW_CONTEXT_VERSION_MINOR,
                 openGLContextConfig.versionMinor()
         );
+        LOGGER.trace("GLFW_CONTEXT_VERSION is {}.{}" ,
+                openGLContextConfig.versionMajor(),
+                openGLContextConfig.versionMinor()
+        );
+
+        // TODO: 添加 trace 日志
         glfwWindowHint(
                 GLFW_OPENGL_PROFILE,
                 switch (openGLContextConfig.profile()) {
@@ -106,26 +132,50 @@ public class Window extends BaseObject
                 }
         );
 
-        hint(
-                GLFW_OPENGL_FORWARD_COMPAT,
-                openGLContextConfig.forwardCompatible()
-        );
+        hint(GLFW_OPENGL_FORWARD_COMPAT, openGLContextConfig.forwardCompatible());
         hint(GLFW_CONTEXT_DEBUG, openGLContextConfig.debugContext());
         hint(GLFW_CONTEXT_NO_ERROR, openGLContextConfig.noError());
+        LOGGER.trace(
+                "GLFW_OPENGL_FORWARD_COMPAT = {}; GLFW_CONTEXT_DEBUG = {}; GLFW_CONTEXT_NO_ERROR = {}",
+                openGLContextConfig.forwardCompatible(),
+                openGLContextConfig.debugContext(),
+                openGLContextConfig.noError()
+        );
 
         // FramebufferConfig
         glfwWindowHint(GLFW_RED_BITS, framebufferConfig.redBits());
         glfwWindowHint(GLFW_GREEN_BITS, framebufferConfig.greenBits());
         glfwWindowHint(GLFW_BLUE_BITS, framebufferConfig.blueBits());
         glfwWindowHint(GLFW_ALPHA_BITS, framebufferConfig.alphaBits());
+        final int hex =
+                (framebufferConfig.redBits()   << 24) |
+                (framebufferConfig.greenBits() << 16) |
+                (framebufferConfig.blueBits()  << 8 ) |
+                 framebufferConfig.alphaBits();
+        LOGGER.trace("GLFW_BITS rgba = 0x{}", Integer.toHexString(hex).toUpperCase());
         glfwWindowHint(GLFW_DEPTH_BITS, framebufferConfig.depthBits());
         glfwWindowHint(GLFW_STENCIL_BITS, framebufferConfig.stencilBits());
         glfwWindowHint(GLFW_SAMPLES, framebufferConfig.samples());
+        LOGGER.trace(
+                "GLFW_DEPTH_BITS = 0x{}; GLFW_STENCIL_BITS = 0x{}; GLFW_SAMPLES = 0x{}",
+                Integer.toHexString(framebufferConfig.depthBits()).toUpperCase(),
+                Integer.toHexString(framebufferConfig.stencilBits()).toUpperCase(),
+                Integer.toHexString(framebufferConfig.samples()).toUpperCase()
 
+        );
         hint(GLFW_DOUBLEBUFFER, framebufferConfig.doubleBuffer());
         hint(GLFW_SRGB_CAPABLE, framebufferConfig.sRGB());
         hint(GLFW_TRANSPARENT_FRAMEBUFFER, framebufferConfig.transparent());
         hint(GLFW_SCALE_FRAMEBUFFER, framebufferConfig.scaleFramebuffer());
+        LOGGER.trace(
+                "GLFW_DOUBLEBUFFER = {}; GLFW_SRGB_CAPABLE = {}; " +
+                        "GLFW_TRANSPARENT_FRAMEBUFFER = {}; GLFW_SCALE_FRAMEBUFFER = {}",
+                framebufferConfig.doubleBuffer(),
+                framebufferConfig.sRGB(),
+                framebufferConfig.transparent(),
+                framebufferConfig.scaleFramebuffer()
+        );
+        LOGGER.info("Applied WindowHits, set logger to trace to trace hits");
     }
 
     private static void hint(int name, boolean enabled) {
@@ -137,18 +187,21 @@ public class Window extends BaseObject
         Vector2i max = config.maxSize();
         glfwSetWindowSizeLimits(
                 handle,
-                min == null ? GLFW_DONT_CARE : min.x,
-                min == null ? GLFW_DONT_CARE : min.y,
-                max == null ? GLFW_DONT_CARE : max.x,
-                max == null ? GLFW_DONT_CARE : max.y
+                (min == null) ? GLFW_DONT_CARE : min.x,
+                (min == null) ? GLFW_DONT_CARE : min.y,
+                (max == null) ? GLFW_DONT_CARE : max.x,
+                (max == null) ? GLFW_DONT_CARE : max.y
         );
+        LOGGER.trace("Apply window size limit");
     }
 
+    // NOTE: 这是什么？
     @SuppressWarnings("resource")
     private void registerCallbacks() {
 
         // 窗口内容区域的尺寸变化。
-        var previousSize = glfwSetWindowSizeCallback(handle, (window, width, height) -> {
+        var previousSize = glfwSetWindowSizeCallback(
+                handle, (window, width, height) -> {
             state.setSize(new Vector2i(width, height));
         });
         if (previousSize != null) {
@@ -156,7 +209,8 @@ public class Window extends BaseObject
         }
 
         // 实际绘图区域的像素尺寸变化。
-        var previousFramebufferSize = glfwSetFramebufferSizeCallback(handle, (window, width, height) -> {
+        var previousFramebufferSize = glfwSetFramebufferSizeCallback(
+                handle, (window, width, height) -> {
             state.setFramebufferSize(new Vector2i(width, height));
         });
         if (previousFramebufferSize != null) {
@@ -219,7 +273,7 @@ public class Window extends BaseObject
     private void destroyNativeWindow() {
         if (handle == NULL)
             return;
-
+        final long handleCopy = handle;
         if (glfwGetCurrentContext() == handle) {
             glfwMakeContextCurrent(NULL);
             GL.setCapabilities(null);
@@ -230,22 +284,27 @@ public class Window extends BaseObject
 
         handle = NULL;
         context = null;
+        LOGGER.info("destroyed native window: pre-handle is 0x{}",
+                Long.toHexString(handleCopy).toUpperCase()
+        );
     }
 
     private void initializeState() {
         requireRuntime();
 
         if (handle == NULL)
-            throw new IllegalStateException("Window has not been created");
+            throw new IllegalStateException(
+                    "initializeState() called failed: Window has not been created"
+            );
         state.setTitle(config.title());
-
         // 数组用于接收 GLFW 写回的结果。
         int[] width = new int[1];
         int[] height = new int[1];
-
         glfwGetWindowSize(handle, width, height);
         state.setSize(new Vector2i(width[0], height[0]));
-
+        LOGGER.trace("Title = {}, Size = ({}, {})",
+                state.getTitle(), width, height
+        );
         glfwGetFramebufferSize(handle, width, height);
         state.setFramebufferSize(
                 new Vector2i(width[0], height[0])
@@ -253,21 +312,24 @@ public class Window extends BaseObject
 
         float[] scaleX = new float[1];
         float[] scaleY = new float[1];
-
         glfwGetWindowContentScale(handle, scaleX, scaleY);
         state.setContentScale(
                 new Vector2f(scaleX[0], scaleY[0])
+        );
+        LOGGER.trace("FramebufferSize = ({}, {}); WindowContentScale = ({}, {})",
+                width, height, scaleX, scaleY
         );
 
         // NOTE: Wayland 使用另一中接口
         if (glfwRuntime.getPlatform() == GLFW_PLATFORM_WAYLAND) {
             state.setPosition(null);
+            LOGGER.trace("Wayland set pos");
         } else {
             int[] x = new int[1];
             int[] y = new int[1];
-
             glfwGetWindowPos(handle, x, y);
             state.setPosition(new Vector2i(x[0], y[0]));
+            LOGGER.trace("WindowPos = ({}, {})", x, y);
         }
 
         // 设置窗口状态
@@ -291,6 +353,8 @@ public class Window extends BaseObject
                         ? WindowMode.WINDOWED
                         : WindowMode.FULLSCREEN
         );
+        LOGGER.trace("WindowAttrib set, for more see pre trace");
+        LOGGER.info("Initialize WindowState, set logger to trace to trace details");
     }
 
     @Override
@@ -329,6 +393,7 @@ public class Window extends BaseObject
             applySizeLimits();
 
             // NOTE: 这些配置影响的是这个窗口关联的 OpenGL 上下文。
+            // TODO: 为什么我们要有一个这个类？
             // 创建 OpenGLContext
             context = new OpenGLContext();
             context.initialize(handle, openGLContextConfig);
@@ -337,9 +402,9 @@ public class Window extends BaseObject
             registerCallbacks();
             initializeState();
 
-            LOGGER.info("Window initialized, handle = {}", handle);
-
-
+            LOGGER.info("Window initialized, handle = 0x{}",
+                    Long.toHexString(handle).toUpperCase()
+            );
             return 0;
         } catch (RuntimeException | Error failure) {
             destroyNativeWindow();
@@ -352,7 +417,7 @@ public class Window extends BaseObject
         requireRuntime();
         if (handle == NULL)
             throw new IllegalStateException(
-                    "Window has not been created"
+                    "requireCreated() called failed: Window has not been created"
             );
     }
 
@@ -362,6 +427,9 @@ public class Window extends BaseObject
     }
 
     public void requestClose() {
+        LOGGER.info("Requested close: Window 0x{} will close",
+                Long.toHexString(handle).toUpperCase()
+        );
         requireCreated();
         glfwSetWindowShouldClose(handle, true);
     }
@@ -373,11 +441,14 @@ public class Window extends BaseObject
 
     @Override
     public void close() {
+        final long handleCopy = handle;
         if (handle == NULL)
             return;
-
         requireRuntime();
         destroyNativeWindow();
+        LOGGER.info("Window 0x{} closed",
+                Long.toHexString(handleCopy).toUpperCase()
+        );
     }
 
 

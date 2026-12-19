@@ -17,13 +17,13 @@ import java.io.Reader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-public final class JsonReaderUtil {
+public final class JsonUtil {
 
     private static final Gson GSON = new GsonBuilder()
             .setPrettyPrinting()
             .create();
 
-    private JsonReaderUtil() {}
+    private JsonUtil() {}
 
     public static <T> T load(Path path, Class<T> type)
             throws IOException {

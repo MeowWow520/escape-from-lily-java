@@ -22,7 +22,6 @@ import static org.lwjgl.opengl.GL20.GL_SHADING_LANGUAGE_VERSION;
 
 @Getter
 public class OpenGLContext extends BaseObject {
-
     private GLCapabilities capabilities;
 
     private String vendor;
@@ -30,23 +29,19 @@ public class OpenGLContext extends BaseObject {
     private String version;
     private String glslVersion;
 
-
-    public int initialize (
+    public void initialize (
             long windowHandle,
             OpenGLContextConfig config
     ) {
         glfwMakeContextCurrent(windowHandle);
 
         capabilities = GL.createCapabilities();
-
         glfwSwapInterval(config.vsync() ? 1 : 0);
 
         vendor = glGetString(GL_VENDOR);
         renderer = glGetString(GL_RENDERER);
         version = glGetString(GL_VERSION);
         glslVersion = glGetString(GL_SHADING_LANGUAGE_VERSION);
-
-        return 0;
     }
 }
 

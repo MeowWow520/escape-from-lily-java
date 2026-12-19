@@ -13,8 +13,6 @@ import lombok.Getter;
 import moe.meowwow520.efl.base.BaseObject;
 import org.lwjgl.glfw.GLFWErrorCallback;
 
-import java.io.IOException;
-
 import static org.lwjgl.glfw.GLFW.*;
 
 @Getter
@@ -30,7 +28,7 @@ public class GlfwRuntime extends BaseObject {
     public int initialize() {
         if (initialized) {
             requireOwnerThread();
-            LOGGER.info("Already initialized");
+            LOGGER.warn("Has initialized, initialize() called twice");
             return 0;
         }
 
@@ -45,6 +43,8 @@ public class GlfwRuntime extends BaseObject {
                 )
         );
         errorCallback.set();
+
+
         try {
             if (!glfwInit()) {
                 LOGGER.error("GLFW initialization failed");
@@ -52,10 +52,10 @@ public class GlfwRuntime extends BaseObject {
                 ownerThread = null;
                 return -1;
             }
-            initialized = true;
+            this.initialized = true;
 
-            platform = glfwGetPlatform();
-            version = glfwGetVersionString();
+            this.platform = glfwGetPlatform();
+            this.version = glfwGetVersionString();
             LOGGER.info("GLFW initialized, version = {}, platform = {}",
                     version, platform);
             return 0;
@@ -75,6 +75,7 @@ public class GlfwRuntime extends BaseObject {
             return;
         requireOwnerThread();
 
+        LOGGER.info("Closing GLFW");
         try {
             if (initialized)
                 glfwTerminate();
@@ -87,13 +88,12 @@ public class GlfwRuntime extends BaseObject {
         }
     }
     private void releaseErrorCallback() {
-        if (errorCallback == null) {
+        if (errorCallback == null)
             return;
-        }
         GLFWErrorCallback previous = glfwSetErrorCallback(null);
-        if (previous != null) {
+        if (previous != null)
             previous.free();
-        }
+
         errorCallback = null;
     }
 
@@ -107,19 +107,25 @@ public class GlfwRuntime extends BaseObject {
 
     public int getPlatform() {
         if (!initialized) {
-            throw new IllegalStateException("GLFW has not been initialized");
+            throw new IllegalStateException(
+                    "getPlatform() called failed: GLFW has not been initialized"
+            );
         }
         return platform;
     }
     public String getVersion() {
         if (!initialized) {
-            throw new IllegalStateException("GLFW has not been initialized");
+            throw new IllegalStateException(
+                    "getVersion() called failed: GLFW has not been initialized"
+            );
         }
         return version;
     }
     public void pollEvents() {
         if (!initialized) {
-            throw new IllegalStateException("GLFW has not been initialized");
+            throw new IllegalStateException(
+                    "pollEvents() called failed: GLFW has not been initialized"
+            );
         }
         requireOwnerThread();
         glfwPollEvents();
@@ -127,7 +133,9 @@ public class GlfwRuntime extends BaseObject {
 
     public void waitEventsTimeout(double timeoutSeconds) {
         if (!initialized) {
-            throw new IllegalStateException("GLFW has not been initialized");
+            throw new IllegalStateException(
+                    "waitEventsTimeout() called failed: GLFW has not been initialized"
+            );
         }
         requireOwnerThread();
         if (!Double.isFinite(timeoutSeconds) || timeoutSeconds <= 0) {

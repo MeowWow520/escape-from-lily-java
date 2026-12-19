@@ -17,16 +17,10 @@ import moe.meowwow520.efl.window.Window;
 import moe.meowwow520.efl.window.config.FramebufferConfig;
 import moe.meowwow520.efl.window.config.OpenGLContextConfig;
 import moe.meowwow520.efl.window.config.WindowConfig;
-import org.apache.logging.log4j.Logger;
-import org.apache.logging.log4j.LogManager;
 import org.joml.Vector2i;
-import org.lwjgl.glfw.GLFWErrorCallback;
 
 import java.io.Closeable;
 import java.io.IOException;
-
-import static org.lwjgl.glfw.GLFW.*;
-import static org.lwjgl.opengl.GL11.*;
 
 @Getter
 public class ApplicationManager extends BaseObject
@@ -104,9 +98,7 @@ public class ApplicationManager extends BaseObject
             success = true;
             return 0;
         } finally {
-            if (!success) {
-                close();
-            }
+            if (!success) close();
         }
     }
 
