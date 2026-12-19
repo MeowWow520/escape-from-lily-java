@@ -9,6 +9,8 @@
 package moe.meowwow520.efl.base;
 
 import lombok.Getter;
+import moe.meowwow520.efl.core.ApplicationContext;
+import moe.meowwow520.efl.window.Window;
 import org.apache.logging.log4j.Logger;
 import org.apache.logging.log4j.LogManager;
 
@@ -17,23 +19,19 @@ import java.beans.PropertyChangeSupport;
 import java.time.Instant;
 import java.util.*;
 
+@Getter
 public class BaseObject {
     // log4j2 logger TODO: 设置更加全面的日志系统
     protected final Logger LOGGER =
             LogManager.getLogger(getClass());
 
-    @Getter
     private final UUID uuid = UUID.randomUUID();
-
-    @Getter
     private String name;
-
-    @Getter
     private String description;
-
-    @Getter
     private final Instant createdTime = Instant.now();
-
+    private ApplicationContext context;
+    private BaseObject parent;
+    private final List<BaseObject> children = new ArrayList<>();
 
 
     // Get class name
@@ -93,11 +91,11 @@ public class BaseObject {
     // Tags
     private final Set<String> tags = new HashSet<>();
 
-    public final boolean addTag(String tag) {
-        return tags.add(Objects.requireNonNull(tag));
+    public final void addTag(String tag) {
+        tags.add(Objects.requireNonNull(tag));
     }
-    public final boolean removeTag(String tag) {
-        return tags.remove(tag);
+    public final void removeTag(String tag) {
+        tags.remove(tag);
     }
     public final void addTags(String... tags) {
         for (String tag : tags) {
@@ -180,5 +178,71 @@ public class BaseObject {
                 newValue
         );
     }
-}
 
+    public final void attachContext(ApplicationContext context) {
+        Objects.requireNonNull(context, "context");
+        ApplicationContext inherited = parent == null ? null : parent.getContext();
+        if (inherited != null && inherited != context) {
+            throw new IllegalStateException("Parent belongs to another context");
+        }
+        requireCompatibleContext(context);
+        this.context = context;
+    }
+
+    // 子对象默认继承父对象的 Context，不需要逐个绑定。
+    public final ApplicationContext getContext() {
+        return context != null ? context : parent == null ? null : parent.getContext();
+    }
+
+    protected final ApplicationContext context() {
+        ApplicationContext result = getContext();
+        if (result == null) {
+            throw new IllegalStateException("Object has no application context");
+        }
+        return result;
+    }
+
+    public final void addChild(BaseObject child) {
+        Objects.requireNonNull(child, "child");
+        if (child instanceof Window) {
+            throw new IllegalArgumentException("A window must be an object-tree root");
+        }
+        for (BaseObject ancestor = this; ancestor != null; ancestor = ancestor.parent) {
+            if (ancestor == child) {
+                throw new IllegalArgumentException("Object hierarchy cannot contain cycles");
+            }
+        }
+        ApplicationContext target = getContext();
+        if (target != null) {
+            child.requireCompatibleContext(target);
+        }
+        if (child.parent == this) return;
+        if (child.parent != null) child.parent.children.remove(child);
+        child.parent = this;
+        children.add(child);
+    }
+
+    public final void removeChild(BaseObject child) {
+        if (children.remove(Objects.requireNonNull(child, "child"))) {
+            child.parent = null;
+        }
+    }
+
+    public final List<BaseObject> getChildren() {
+        return List.copyOf(children);
+    }
+
+    public final Window getWindow() {
+        for (BaseObject current = this; current != null; current = current.parent) {
+            if (current instanceof Window window) return window;
+        }
+        throw new IllegalStateException("Object does not belong to a window");
+    }
+
+    private void requireCompatibleContext(ApplicationContext expected) {
+        if (context != null && context != expected) {
+            throw new IllegalStateException("Object belongs to another context");
+        }
+        for (BaseObject child : children) child.requireCompatibleContext(expected);
+    }
+}

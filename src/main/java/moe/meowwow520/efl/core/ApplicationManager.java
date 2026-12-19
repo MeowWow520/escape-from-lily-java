@@ -31,9 +31,14 @@ public class ApplicationManager extends BaseObject
         Capabilities.Lifecycle.Updatable {
 
     private final GlfwRuntime glfwRuntime = new GlfwRuntime();
+    private final ApplicationContext applicationContext = new ApplicationContext(glfwRuntime);
     private Window mainWindow;
     private ApplicationLoop applicationLoop;
     private boolean initialized;
+
+    public ApplicationManager() {
+        attachContext(applicationContext);
+    }
 
     public void destroy() throws IOException {
         close();
@@ -77,7 +82,7 @@ public class ApplicationManager extends BaseObject
             }
 
             mainWindow = new Window(
-                    glfwRuntime,
+                    applicationContext,
                     mainWindowConfig,
                     mainFramebufferConfig,
                     mainContextConfig
@@ -88,9 +93,11 @@ public class ApplicationManager extends BaseObject
                 return -1;
             }
 
+            applicationContext.registerWindow(mainWindow);
+
             // 后续在这里初始化渲染器等依赖窗口的对象。
             applicationLoop = new ApplicationLoop(
-                    glfwRuntime, mainWindow, new Renderer(), this::update
+                    applicationContext, new Renderer(), this::update
             );
 
             LOGGER.info("Application initialized");
@@ -104,7 +111,9 @@ public class ApplicationManager extends BaseObject
 
     public void requestExit() {
         requireInitialized();
-        mainWindow.requestClose();
+        for (Window window : applicationContext.getWindows()) {
+            if (window.getHandle() != 0) window.requestClose();
+        }
     }
 
     @Override
@@ -118,8 +127,21 @@ public class ApplicationManager extends BaseObject
         }
 
         try {
-            if (mainWindow != null)
-                mainWindow.close();
+            RuntimeException failure = null;
+            var windows = new java.util.ArrayList<>(applicationContext.getWindows());
+            // 初始化失败时，初始窗口可能还没有注册。
+            if (mainWindow != null && !windows.contains(mainWindow)) windows.add(mainWindow);
+            for (Window window : windows) {
+                try {
+                    window.close();
+                } catch (RuntimeException e) {
+                    if (failure == null) failure = e;
+                    else failure.addSuppressed(e);
+                } finally {
+                    applicationContext.unregisterWindow(window.getUuid());
+                }
+            }
+            if (failure != null) throw failure;
         } finally {
             applicationLoop = null;
             mainWindow = null;
@@ -130,8 +152,7 @@ public class ApplicationManager extends BaseObject
 
     private void requireInitialized() {
         if (!initialized
-                || !glfwRuntime.isInitialized()
-                || mainWindow == null) {
+                || !glfwRuntime.isInitialized()) {
             throw new IllegalStateException(
                     "Application has not been initialized"
             );

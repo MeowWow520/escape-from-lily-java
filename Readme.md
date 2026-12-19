@@ -1,90 +1,97 @@
 ## escape-from-lily
 
-### Muti-Language
-[English(US)](Readme.md) | [中文（简体）](docs/Readme_CN.md)
+### Languages
 
-### What's this? and What's this f**king name?
+[English (US)](Readme.md) | [中文（简体）](docs/Readme_CN.md)
 
-A game? An application? Or a UI pkg? **I don't know**, maybe someday it'll an app for companies to manager their inventory. Let's see where this goes. Then why called this f**king name? **I don't know yet**.
+### What is this? And what is this name supposed to mean?
 
-**tips:**
+A game? An application? Or a UI library? **I don't know.** Maybe one day it will become an application that helps companies manage their inventory. Let's see where this goes. As for the name, **I don't know yet either.**
 
-sometimes I use English to modify this repo, but sometimes Chinese are more comfortable for me. so will soon update muti-language translated by ai-agent. for now, mixed with diff language x_x
+**A quick note:**
 
-### Technological Stack
-- Coding Language: [java 25.0.5.1 LTS](https://www.oracle.com/java/technologies/downloads/#java25)
-- Package Manager: [Maven](https://maven.apache.org/)
+Sometimes I maintain this repository in English, but Chinese is more comfortable for me at other times.
+I plan to use AI agents to translate and update the multilingual documentation.
 
-### 3rd Party
-- Logger: [log4j 2.26.1](https://logging.apache.org/log4j/2.26.x/)
-- Render: [lwjgl 3.4.3](https://www.lwjgl.org/)
-- Math: [JOML-CI/joml 1.10.9](https://github.com/JOML-CI/JOML)
-- Auto-plug: [lombok 1.18.42](https://projectlombok.org/)
-- Json: [google/gson 2.15.0](https://github.com/google/gson)
+For now, you'll find a mix of languages here x_x
 
-For details to [pom.xml](pom.xml)
+### Technology Stack
 
-### Command-line development
+- Programming language: [Java 25.0.5.1 LTS](https://www.oracle.com/java/technologies/downloads/#java25)
+- Package management and build tool: [Maven](https://maven.apache.org/)
 
-Use Bash, Maven and JDK 25. From the directory containing this `pom.xml`:
+### Third-party Libraries
 
-```bash
-./dev build     # Compile and prepare the runtime classpath
-./dev run       # Compile, then open the application
-./dev clean     # Remove generated build output
-```
+- Logging: [Log4j 2.26.1](https://logging.apache.org/log4j/2.26.x/)
+- Graphics rendering: [LWJGL 3.4.3](https://www.lwjgl.org/)
+- Mathematics: [JOML-CI/JOML 1.10.9](https://github.com/JOML-CI/JOML)
+- Code generation: [Lombok 1.18.42](https://projectlombok.org/)
+- JSON parsing: [Google/Gson 2.15.0](https://github.com/google/gson)
 
-`run` stops if compilation fails and forwards extra arguments to `Main`.
-The launcher uses `JAVA_HOME/bin/java` when `JAVA_HOME` is set; otherwise it
-uses `java` from `PATH`. Check the JDK with `java -version` and `mvn -version`.
-
-For this development machine, the launcher defaults to Mesa EGL to avoid the
-observed NVIDIA EGL crash. It also supplies the JDK 25 native-access and LWJGL
-memory-backend options. To use automatic EGL vendor discovery:
-
-```bash
-EFL_EGL_BACKEND=auto ./dev run
-```
-
-This setting affects only the launched process. No system driver configuration
-is changed. Dependencies stay in Maven's local repository; the classpath is
-regenerated under `target/` for every build. The first build may require network
-access. This is a development launcher, not a standalone distribution package.
-
-See [the Chinese CLI guide](docs/Readme_CN.md#命令行开发) for details.
+See [pom.xml](pom.xml) for dependency and configuration details.
 
 ### File Structure
-```
+
+```text
 .
-└── main.java.moe.meowwow520
-    └── efl
-        ├── base
-        │   ├── Capabilities.java
-        │   ├── Object.java
-        │   └── UIBase.java
-        ├── core
-        │   ├── ApplicationConfig.java
-        │   ├── ApplicationContext.java
-        │   ├── ApplicationLoop.java
-        │   └── ApplicationManager.java
-        ├── graphics
-        │   ├── NanoVGRenderer.java
-        │   └── Renderer.java
-        ├── Main.java
-        ├── ui
-        │   └── Button.java
-        ├── utils
-        │   └── JsonReaderUtil.java
-        └── window
-            ├── Window.java
-            └── WindowManager.java
+├── docs
+│   ├── Contribute.md
+│   └── Readme_CN.md
+├── src
+│   ├── main
+│   │   ├── java/moe/meowwow520/efl
+│   │   │   ├── base
+│   │   │   │   ├── BaseObject.java
+│   │   │   │   ├── Capabilities.java
+│   │   │   │   └── UIBase.java
+│   │   │   ├── core
+│   │   │   │   ├── ApplicationContext.java
+│   │   │   │   ├── ApplicationLoop.java
+│   │   │   │   └── ApplicationManager.java
+│   │   │   ├── graphics
+│   │   │   │   ├── NanoVGRenderer.java
+│   │   │   │   └── Renderer.java
+│   │   │   ├── ui
+│   │   │   │   └── Button.java
+│   │   │   ├── utils
+│   │   │   │   ├── JsonUtil.java
+│   │   │   │   └── MathUtil.java
+│   │   │   ├── window
+│   │   │   │   ├── config
+│   │   │   │   │   ├── FramebufferConfig.java
+│   │   │   │   │   ├── OpenGLContextConfig.java
+│   │   │   │   │   └── WindowConfig.java
+│   │   │   │   ├── context
+│   │   │   │   │   └── OpenGLContext.java
+│   │   │   │   ├── enums
+│   │   │   │   │   ├── OpenGLProfile.java
+│   │   │   │   │   └── WindowMode.java
+│   │   │   │   ├── GlfwRuntime.java
+│   │   │   │   ├── Window.java
+│   │   │   │   └── WindowState.java
+│   │   │   └── Main.java
+│   │   └── resources
+│   │       ├── jsons
+│   │       │   └── WindowConfig.json
+│   │       └── log4j2.xml
+│   └── test/java/moe/meowwow520/efl
+│       └── ContextRegression.java
+├── .gitignore
+├── dev
+├── pom.xml
+└── Readme.md
 ```
 
+## Development Documentation
+
+See [Contribute.md](docs/Contribute.md) for the basic introduction.
 
 ## Maintainer
+
 [@MeowWow520](https://meowwow520.moe)
 
-## LICENSE
-ALL TNE CODE ARE UNDER GNU GENERAL PUBLIC LICENSE Version 3 (GPL-3)
+## License
 
-SOME PACKAGE MAYBE NOT ALLOW THIS LICENSE, UPDATE LATER
+All code in this project is licensed under the GNU General Public License, version 3 (GPL-3).
+
+Some third-party libraries may not be covered by this license. Details will be updated later.

@@ -11,6 +11,7 @@ package moe.meowwow520.efl.window;
 import lombok.Getter;
 import moe.meowwow520.efl.base.BaseObject;
 import moe.meowwow520.efl.base.Capabilities;
+import moe.meowwow520.efl.core.ApplicationContext;
 import moe.meowwow520.efl.window.config.FramebufferConfig;
 import moe.meowwow520.efl.window.config.OpenGLContextConfig;
 import moe.meowwow520.efl.window.config.WindowConfig;
@@ -22,7 +23,6 @@ import org.lwjgl.opengl.GL;
 
 import java.io.Closeable;
 import java.util.Objects;
-import java.util.logging.LogManager;
 
 import static org.lwjgl.glfw.Callbacks.glfwFreeCallbacks;
 import static org.lwjgl.glfw.GLFW.*;
@@ -35,21 +35,20 @@ public class Window extends BaseObject
         Capabilities.Lifecycle.Initializable {
     private long handle = NULL;
 
-    private final GlfwRuntime glfwRuntime;
     private final WindowConfig config;
     private final FramebufferConfig framebufferConfig;
     private final OpenGLContextConfig openGLContextConfig;
 
     private final WindowState state = new WindowState();
-    private OpenGLContext context;
+    private OpenGLContext openGLContext;
 
     public Window (
-            GlfwRuntime glfwRuntime,
+            ApplicationContext context,
             WindowConfig config,
             FramebufferConfig framebufferConfig,
             OpenGLContextConfig openGLContextConfig
     ) {
-        this.glfwRuntime = Objects.requireNonNull(glfwRuntime);
+        attachContext(context);
         this.config = Objects.requireNonNull(config);
         this.framebufferConfig = Objects.requireNonNull(framebufferConfig);
         this.openGLContextConfig = Objects.requireNonNull(openGLContextConfig);
@@ -57,12 +56,12 @@ public class Window extends BaseObject
     }
 
     private void requireRuntime() {
-        if (!glfwRuntime.isInitialized()) {
+        if (!context().getGlfwRuntime().isInitialized()) {
             throw new IllegalStateException(
                     "requireRuntime() called failed: GLFW has not been initialized"
             );
         }
-        if (Thread.currentThread() != glfwRuntime.getOwnerThread()) {
+        if (Thread.currentThread() != context().getGlfwRuntime().getOwnerThread()) {
             throw new IllegalStateException(
                     "requireRuntime() called failed: Window operations must run on the GLFW owner thread"
             );
@@ -100,7 +99,7 @@ public class Window extends BaseObject
         // NOTE: Wayland 的窗口位置由合成器管理。
         if (!config.fullscreen()
                 && config.position() != null
-                && glfwRuntime.getPlatform() != GLFW_PLATFORM_WAYLAND) {
+                && context().getGlfwRuntime().getPlatform() != GLFW_PLATFORM_WAYLAND) {
             glfwWindowHint(GLFW_POSITION_X, config.position().x);
             glfwWindowHint(GLFW_POSITION_Y, config.position().y);
             LOGGER.trace("Wayland GLFW_POSITION_XY = ({}, {}) ",
@@ -249,7 +248,7 @@ public class Window extends BaseObject
         }
 
         // Wayland 设置窗口位置
-        if (glfwRuntime.getPlatform() != GLFW_PLATFORM_WAYLAND) {
+        if (context().getGlfwRuntime().getPlatform() != GLFW_PLATFORM_WAYLAND) {
             var previousPosition = glfwSetWindowPosCallback(handle, (window, x, y) -> {
                 state.setPosition(new Vector2i(x, y));
             });
@@ -283,7 +282,7 @@ public class Window extends BaseObject
         glfwDestroyWindow(handle);
 
         handle = NULL;
-        context = null;
+        openGLContext = null;
         LOGGER.info("Destroyed native window: pre-handle is 0x{}",
                 Long.toHexString(handleCopy).toUpperCase()
         );
@@ -321,7 +320,7 @@ public class Window extends BaseObject
         );
 
         // NOTE: Wayland 使用另一中接口
-        if (glfwRuntime.getPlatform() == GLFW_PLATFORM_WAYLAND) {
+        if (context().getGlfwRuntime().getPlatform() == GLFW_PLATFORM_WAYLAND) {
             state.setPosition(null);
             LOGGER.trace("Wayland set pos");
         } else {
@@ -395,8 +394,8 @@ public class Window extends BaseObject
             // NOTE: 这些配置影响的是这个窗口关联的 OpenGL 上下文。
             // TODO: 为什么我们要有一个这个类？
             // 创建 OpenGLContext
-            context = new OpenGLContext();
-            context.initialize(handle, openGLContextConfig);
+            openGLContext = new OpenGLContext();
+            openGLContext.initialize(handle, openGLContextConfig);
 
             // 注册回调
             registerCallbacks();
@@ -432,6 +431,13 @@ public class Window extends BaseObject
         );
         requireCreated();
         glfwSetWindowShouldClose(handle, true);
+    }
+
+    /** 切换原生 OpenGL 上下文及 LWJGL 对应的函数能力表。 */
+    public void makeContextCurrent() {
+        requireCreated();
+        glfwMakeContextCurrent(handle);
+        GL.setCapabilities(openGLContext.getCapabilities());
     }
 
     public void swapBuffers() {
