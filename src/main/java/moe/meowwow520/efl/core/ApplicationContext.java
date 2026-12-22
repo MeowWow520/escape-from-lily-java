@@ -11,13 +11,15 @@ import java.util.Objects;
 import java.util.UUID;
 
 /** 应用共享资源与窗口注册表；窗口生命周期由 Manager 管理。 */
+@Getter
 public final class ApplicationContext {
-    @Getter
     private final GlfwRuntime glfwRuntime;
     private final Map<UUID, Window> windows = new LinkedHashMap<>();
+    private final FrameClock frameClock = new FrameClock();
 
     public ApplicationContext(GlfwRuntime glfwRuntime) {
         this.glfwRuntime = Objects.requireNonNull(glfwRuntime);
+        frameClock.attachContext(this);
     }
 
     public void registerWindow(Window window) {

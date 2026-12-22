@@ -12,6 +12,8 @@ import lombok.Getter;
 import moe.meowwow520.efl.base.BaseObject;
 import moe.meowwow520.efl.base.Capabilities;
 import moe.meowwow520.efl.core.ApplicationContext;
+import moe.meowwow520.efl.scenes.Scene;
+import moe.meowwow520.efl.graphics.Renderer;
 import moe.meowwow520.efl.window.config.FramebufferConfig;
 import moe.meowwow520.efl.window.config.OpenGLContextConfig;
 import moe.meowwow520.efl.window.config.WindowConfig;
@@ -22,6 +24,7 @@ import org.joml.Vector2i;
 import org.lwjgl.opengl.GL;
 
 import java.io.Closeable;
+import java.util.List;
 import java.util.Objects;
 
 import static org.lwjgl.glfw.Callbacks.glfwFreeCallbacks;
@@ -32,7 +35,11 @@ import static org.lwjgl.system.MemoryUtil.NULL;
 public class Window extends BaseObject
         implements
         Closeable,
-        Capabilities.Lifecycle.Initializable {
+        Capabilities.Lifecycle.Initializable,
+        Capabilities.Lifecycle.EventHandler,
+        Capabilities.Lifecycle.Updatable,
+        Capabilities.Lifecycle.Renderable {
+
     private long handle = NULL;
 
     private final WindowConfig config;
@@ -40,6 +47,7 @@ public class Window extends BaseObject
     private final OpenGLContextConfig openGLContextConfig;
 
     private final WindowState state = new WindowState();
+    private final Renderer renderer = new Renderer();
     private OpenGLContext openGLContext;
 
     public Window (
@@ -411,7 +419,6 @@ public class Window extends BaseObject
         }
     }
 
-
     private void requireCreated() {
         requireRuntime();
         if (handle == NULL)
@@ -457,6 +464,56 @@ public class Window extends BaseObject
         );
     }
 
+    public void addScene(Scene scene) {
+        addChild(scene);
+    }
+
+    public void removeScene(Scene scene) {
+        removeChild(scene);
+    }
+
+    public List<Scene> getScenes() {
+        return getChildren().stream()
+                .filter(Scene.class::isInstance)
+                .map(Scene.class::cast)
+                .toList();
+    }
+
+    @Override
+    public int handleEvents() {
+        for (Scene scene : getScenes()) {
+            int result = scene.handleEvents();
+            if (result != 0) return result;
+        }
+        return 0;
+    }
+
+    @Override
+    public int update() {
+        for (Scene scene : getScenes()) {
+            int result = scene.update();
+            if (result != 0) return result;
+        }
+        return 0;
+    }
+
+    public void render() {
+        makeContextCurrent();
+
+        var size = state.getFramebufferSize();
+
+        Renderer target = getRenderer();
+        target.render(size.x, size.y);
+        render(target);
+        swapBuffers();
+    }
+
+    @Override
+    public void render(Renderer renderer) {
+        for (Scene scene : getScenes()) {
+            scene.render(renderer);
+        }
+    }
 
 }
 

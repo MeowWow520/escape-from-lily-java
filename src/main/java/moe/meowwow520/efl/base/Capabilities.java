@@ -8,6 +8,8 @@
 
 package moe.meowwow520.efl.base;
 
+import moe.meowwow520.efl.graphics.Renderer;
+
 import java.io.IOException;
 
 public final class Capabilities {
@@ -25,12 +27,19 @@ public final class Capabilities {
             }
         }
         public interface Runnable {
-            default int run() {
-                return 0;
-            }
+            default void run() { }
         }
-    }
 
+        public interface EventHandler {
+            default int handleEvents() {
+                return 0;
+            };
+        }
+        public interface Renderable {
+            default void render(Renderer renderer) { }
+        }
+
+    }
 
     public static class UI {
         public interface Clickable {

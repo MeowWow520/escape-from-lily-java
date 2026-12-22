@@ -8,7 +8,9 @@
 
 package moe.meowwow520.efl.ui;
 
-public class Button {
+import moe.meowwow520.efl.base.UIBase;
+
+public class Button extends UIBase {
 
 }
 

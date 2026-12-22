@@ -46,10 +46,50 @@ See [pom.xml](pom.xml) for dependency and configuration details.
 │   │   │   │   └── UIBase.java
 │   │   │   ├── core
 │   │   │   │   ├── ApplicationContext.java
-│   │   │   │   ├── ApplicationLoop.java
-│   │   │   │   └── ApplicationManager.java
+│   │   │   │   ├── ApplicationManager.java
+│   │   │   │   ├── FrameClock.java
+│   │   │   │   └── Scene.java
 │   │   │   ├── graphics
-│   │   │   │   ├── NanoVGRenderer.java
+│   │   │   │   ├── common
+│   │   │   │   │   ├── Color.java
+│   │   │   │   │   ├── Gradient.java
+│   │   │   │   │   ├── Rect.java
+│   │   │   │   │   ├── StrokeStyle.java
+│   │   │   │   │   └── Transform.java
+│   │   │   │   ├── debug
+│   │   │   │   │   └── DebugRenderer.java
+│   │   │   │   ├── effect
+│   │   │   │   │   ├── BloomEffect.java
+│   │   │   │   │   ├── BlurEffect.java
+│   │   │   │   │   ├── PostProcessor.java
+│   │   │   │   │   └── ShadowEffect.java
+│   │   │   │   ├── image
+│   │   │   │   │   ├── ImageRenderer.java
+│   │   │   │   │   ├── Texture.java
+│   │   │   │   │   ├── TextureManager.java
+│   │   │   │   │   └── TextureRegion.java
+│   │   │   │   ├── nanovg
+│   │   │   │   │   ├── NanoVGContext.java
+│   │   │   │   │   └── NanoVGRenderer.java
+│   │   │   │   ├── particle
+│   │   │   │   │   ├── Particle.java
+│   │   │   │   │   ├── ParticleEmitter.java
+│   │   │   │   │   └── ParticleRenderer.java
+│   │   │   │   ├── shader
+│   │   │   │   │   ├── Shader.java
+│   │   │   │   │   ├── ShaderManager.java
+│   │   │   │   │   └── ShaderProgram.java
+│   │   │   │   ├── sprite
+│   │   │   │   │   ├── Animation.java
+│   │   │   │   │   ├── Sprite.java
+│   │   │   │   │   ├── SpriteRenderer.java
+│   │   │   │   │   └── SpriteSheet.java
+│   │   │   │   ├── text
+│   │   │   │   │   ├── FontManager.java
+│   │   │   │   │   ├── TextLayout.java
+│   │   │   │   │   ├── TextMetrics.java
+│   │   │   │   │   ├── TextRenderer.java
+│   │   │   │   │   └── TextStyle.java
 │   │   │   │   └── Renderer.java
 │   │   │   ├── ui
 │   │   │   │   └── Button.java

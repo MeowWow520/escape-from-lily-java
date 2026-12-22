@@ -12,32 +12,45 @@ import lombok.Getter;
 import moe.meowwow520.efl.base.BaseObject;
 import moe.meowwow520.efl.base.Capabilities;
 import moe.meowwow520.efl.window.GlfwRuntime;
-import moe.meowwow520.efl.graphics.Renderer;
 import moe.meowwow520.efl.window.Window;
 import moe.meowwow520.efl.window.config.FramebufferConfig;
 import moe.meowwow520.efl.window.config.OpenGLContextConfig;
 import moe.meowwow520.efl.window.config.WindowConfig;
-import org.joml.Vector2i;
 
 import java.io.Closeable;
 import java.io.IOException;
+import java.util.Objects;
 
 @Getter
 public class ApplicationManager extends BaseObject
         implements
         Closeable,
         Capabilities.Lifecycle.Initializable,
+        Capabilities.Lifecycle.EventHandler,
         Capabilities.Lifecycle.Runnable,
         Capabilities.Lifecycle.Updatable {
 
-    private final GlfwRuntime glfwRuntime = new GlfwRuntime();
-    private final ApplicationContext applicationContext = new ApplicationContext(glfwRuntime);
+    private static final double IDLE_WAIT_SECONDS = 0.1;
+
+    private final GlfwRuntime glfwRuntime;
+    private final ApplicationContext applicationContext;
     private Window mainWindow;
-    private ApplicationLoop applicationLoop;
     private boolean initialized;
+    private boolean app_running;
 
     public ApplicationManager() {
+        this(new GlfwRuntime());
+    }
+
+    protected ApplicationManager(GlfwRuntime glfwRuntime) {
+        this.glfwRuntime = Objects.requireNonNull(glfwRuntime);
+        applicationContext = new ApplicationContext(glfwRuntime);
         attachContext(applicationContext);
+    }
+
+    protected Window createMainWindow() {
+        return new Window(applicationContext, WindowConfig.defaults(),
+                FramebufferConfig.defaults(), OpenGLContextConfig.defaults());
     }
 
     public void destroy() throws IOException {
@@ -51,28 +64,6 @@ public class ApplicationManager extends BaseObject
             return glfwRuntime.initialize();
         }
 
-        // 先准备配置，此时尚未申请原生窗口资源。
-        WindowConfig mainWindowConfig = new WindowConfig (
-                "Escape From Lily",
-                new Vector2i(800, 600),
-                null, null, null,
-                true,
-                true,
-                false,
-                true,
-                true,
-                true,
-                false,
-                false,
-                true,
-                false
-        );
-        FramebufferConfig mainFramebufferConfig
-                = FramebufferConfig.defaults();
-        OpenGLContextConfig mainContextConfig
-                = OpenGLContextConfig.defaults();
-
-
         boolean success = false;
 
         try {
@@ -81,24 +72,13 @@ public class ApplicationManager extends BaseObject
                 return -1;
             }
 
-            mainWindow = new Window(
-                    applicationContext,
-                    mainWindowConfig,
-                    mainFramebufferConfig,
-                    mainContextConfig
-            );
-
+            mainWindow = createMainWindow();
             if (mainWindow.initialize() != 0) {
                 LOGGER.error("Failed to initialize main window");
                 return -1;
             }
 
             applicationContext.registerWindow(mainWindow);
-
-            // 后续在这里初始化渲染器等依赖窗口的对象。
-            applicationLoop = new ApplicationLoop(
-                    applicationContext, new Renderer(), this::update
-            );
 
             LOGGER.info("Application initialized");
             initialized = true;
@@ -143,7 +123,6 @@ public class ApplicationManager extends BaseObject
             }
             if (failure != null) throw failure;
         } finally {
-            applicationLoop = null;
             mainWindow = null;
             initialized = false;
             glfwRuntime.close();
@@ -166,16 +145,111 @@ public class ApplicationManager extends BaseObject
     }
 
     @Override
-    public int run() {
+    public void run() {
         requireInitialized();
-        return applicationLoop.run();
+        if (app_running) throw new IllegalStateException("Application is already running");
+
+        applicationContext.getFrameClock().reset();
+        app_running = true;
+        try {
+            while (beginFrame()) {
+                try {
+                    if (handleEvents() != 0) break;
+                    if (update() != 0) break;
+                    render();
+                } finally {
+                    endFrame();
+                }
+            }
+        } finally {
+            app_running = false;
+        }
+    }
+
+    // GLFW 收集事件时还没有开始计时。所有窗口都不可绘制时暂停逻辑。
+    private boolean beginFrame() {
+        var clock = applicationContext.getFrameClock();
+        if (clock.isStarted()) waitForNextFrame();
+
+        while (!shouldStop()) {
+            glfwRuntime.pollEvents();
+            closeRequestedWindows();
+            if (shouldStop()) return false;
+
+            if (applicationContext.getWindows().stream().anyMatch(this::isDrawable)) {
+                clock.beginFrame();
+                return true;
+            }
+
+            clock.reset();
+            glfwRuntime.waitEventsTimeout(IDLE_WAIT_SECONDS);
+        }
+        return false;
+    }
+
+    @Override
+    public int handleEvents() {
+        for (Window window : applicationContext.getWindows()) {
+            if (isClosing(window)) continue;
+            int result = window.handleEvents();
+            if (result != 0) return result;
+        }
+        return 0;
     }
 
     @Override
     public int update() {
+        for (Window window : applicationContext.getWindows()) {
+            if (isClosing(window)) continue;
+            int result = window.update();
+            if (result != 0) return result;
+        }
         return 0;
     }
 
+    private void render() {
+        for (Window window : applicationContext.getWindows()) {
+            if (Thread.currentThread().isInterrupted()) return;
+            if (!isClosing(window) && isDrawable(window)) window.render();
+        }
+    }
 
+    private void endFrame() {
+        applicationContext.getFrameClock().endFrame();
+        closeRequestedWindows();
+    }
+
+    private void waitForNextFrame() {
+        var clock = applicationContext.getFrameClock();
+        while (!shouldStop()) {
+            long remaining = clock.getRemainingNanos();
+            if (remaining <= 0) return;
+            // GLFW 可能被事件提前唤醒，每次按当前目标帧率重新计算。
+            glfwRuntime.waitEventsTimeout(remaining / 1_000_000_000.0);
+            closeRequestedWindows();
+        }
+    }
+
+    private boolean shouldStop() {
+        return Thread.currentThread().isInterrupted() || applicationContext.getWindows().isEmpty();
+    }
+
+    private boolean isClosing(Window window) {
+        return window.getHandle() == 0 || window.shouldClose();
+    }
+
+    private boolean isDrawable(Window window) {
+        var state = window.getState();
+        var size = state.getFramebufferSize();
+        return !state.isMinimized() && size != null && size.x > 0 && size.y > 0;
+    }
+
+    private void closeRequestedWindows() {
+        for (Window window : applicationContext.getWindows()) {
+            if (isClosing(window)) {
+                window.close();
+                applicationContext.unregisterWindow(window.getUuid());
+            }
+        }
+    }
 }
-
